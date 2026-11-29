@@ -267,7 +267,7 @@ pub struct Config {
     pub card_sound_volume: u32,
     /// The snapshot's keyboard shortcut, pressed anywhere ("Control+Shift+KeyS", "F8"; "" = none).
     pub snap_hotkey: String,
-    /// local | deepl | azure | google | libre | claude | openai
+    /// local | deepl | azure | google | libre | claude | openai | ollama
     pub engine: String,
     /// VI Translator's ready translations first (the shared pack downloaded for the game: reviewed
     /// lines, shown at once); a line it hasn't goes to `engine`. Off: the pack isn't used, and every
@@ -294,6 +294,9 @@ pub struct Config {
     /// ChatGPT (OpenAI API)
     pub openai_key: String,
     pub openai_model: String,
+    /// Local LLM through Ollama on this PC (no key, no per-line cost)
+    pub ollama_url: String,
+    pub ollama_model: String,
     /// Claude and ChatGPT only: msa | egyptian | gulf | levantine | saudi
     pub dialect: String,
     /// Claude and ChatGPT only: the player's own notes added to the prompt (names, terms, tone).
@@ -891,6 +894,8 @@ impl Default for Config {
             claude_model: "claude-haiku-5-5".into(),
             openai_key: String::new(),
             openai_model: "gpt-6-luna".into(),
+            ollama_url: "http://localhost:11434".into(),
+            ollama_model: "qwen3:14b".into(),
             dialect: "msa".into(),
             llm_notes: String::new(),
             interval_ms: DEFAULT_TIMING.interval_ms,
