@@ -79,12 +79,14 @@ fn engines() -> Value {
         { "id": "libre", "name": "LibreTranslate", "badge": "Free / self-hosted", "about": "Open source. Use your own server or a hosted one." },
         { "id": "claude", "name": "Claude (Anthropic)", "badge": "≈ $1 per game", "about": "Best with slang, jokes and context. Can use a dialect. Paid per use." },
         { "id": "openai", "name": "ChatGPT (OpenAI)", "badge": "≈ $1 per game", "about": "Natural translations with context, like Claude. Can use a dialect. Paid per use." },
+        { "id": "ollama", "name": "Ollama (local LLM)", "badge": "Free", "about": "A language model running on this PC through Ollama. No account, no internet, no per-line cost. Quality and speed depend on the model you pick." },
     ])
 }
 
 /// Each translation service's own settings (its key, model …), shown under the chosen one.
 fn engine_fields() -> Value {
     let llm = json!(["claude", "openai"]);
+    let llm_notes_for = json!(["claude", "openai", "ollama"]);
     json!([
         { "key": "deepl_key", "kind": "password", "label": "DeepL API key", "help": "Free keys end in :fx", "when": when("engine", json!(["deepl"])) },
         { "key": "azure_key", "kind": "password", "label": "Azure Translator key", "when": when("engine", json!(["azure"])) },
@@ -98,10 +100,12 @@ fn engine_fields() -> Value {
         { "key": "openai_key", "kind": "password", "label": "OpenAI API key", "when": when("engine", json!(["openai"])) },
         { "key": "openai_model", "kind": "select", "label": "Model", "when": when("engine", json!(["openai"])),
           "options": opts(&[("gpt-6-luna", "GPT-6 Luna — cheapest, fast"), ("gpt-6.1-terra", "GPT-6.1 Terra — better"), ("gpt-6.2-sol", "GPT-6.2 Sol — best, ~20× Luna's price")]) },
+        { "key": "ollama_url", "kind": "text", "label": "Ollama server URL", "help": "Default: http://localhost:11434", "when": when("engine", json!(["ollama"])) },
+        { "key": "ollama_model", "kind": "text", "label": "Model", "help": "A model you have pulled in Ollama, e.g. qwen3:14b", "when": when("engine", json!(["ollama"])) },
         // (the Arabic variety only applies to Arabic)
         { "key": "dialect", "kind": "select", "label": "Arabic variety", "options": opts(DIALECTS),
           "when": [{ "key": "engine", "in": llm }, { "key": "target_lang", "in": ["ar"] }] },
-        { "key": "llm_notes", "kind": "textarea", "label": "Your notes for the model", "help": LLM_NOTES_HELP, "max_len": 1500, "when": when("engine", llm) },
+        { "key": "llm_notes", "kind": "textarea", "label": "Your notes for the model", "help": LLM_NOTES_HELP, "max_len": 1500, "when": when("engine", llm_notes_for) },
     ])
 }
 
@@ -575,7 +579,7 @@ mod tests {
     fn the_engines_and_their_fields() {
         let s = schema(Platform::Desktop);
         let ids: Vec<&str> = s["engines"].as_array().unwrap().iter().map(|e| e["id"].as_str().unwrap()).collect();
-        assert_eq!(ids, ["local", "deepl", "azure", "google", "libre", "claude", "openai"]);
+        assert_eq!(ids, ["local", "deepl", "azure", "google", "libre", "claude", "openai", "ollama"]);
         // every engine but the offline one has a field, each field an engine
         for id in &ids[1..] {
             assert!(items(&s, "engine_fields").iter().any(|f| f["when"][0]["in"].as_array().unwrap().iter().any(|e| e == id)), "{id}");
