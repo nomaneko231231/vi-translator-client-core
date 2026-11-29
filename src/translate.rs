@@ -299,7 +299,7 @@ fn openai_text(v: &Value) -> Option<String> {
 
 /// The translators that are language models (one prompt with tags, a cost per line).
 pub fn is_llm(engine: &str) -> bool {
-    engine == "claude" || engine == "openai"
+    engine == "claude" || engine == "openai" || engine == "ollama"
 }
 
 pub struct Translator {
@@ -416,6 +416,8 @@ impl Translator {
             self.claude(cfg, line, phrases, icons)?
         } else if cfg.engine == "openai" {
             self.openai(cfg, line, phrases, icons)?
+        } else if cfg.engine == "ollama" {
+            self.ollama(cfg, line, phrases, icons)?
         } else {
             // Machine translators can't be trusted to keep markers, so translate the line without
             // the icons and put each icon back after the Arabic for the English word before it.
@@ -730,6 +732,29 @@ impl Translator {
             .map(|blocks| blocks.iter().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect())
             .unwrap_or_default();
         Ok(self.llm_reply(&ar, &colors, icons, line))
+    }
+
+    /// Local LLM through Ollama on this PC: the same prompt as Claude, no key and no cost.
+    /// `think: false` stops reasoning models (Qwen3 and friends) from thinking first -- a
+    /// subtitle cannot wait for an essay. Low temperature keeps the wording steady between runs.
+    fn ollama(&mut self, cfg: &Config, line: &str, phrases: &[(String, String)], icons: &[String]) -> Result<Segments> {
+        let (system, prompt, colors) = self.llm_prompt(cfg, line, phrases, icons);
+        let base = cfg.ollama_url.trim().trim_end_matches('/');
+        let base = if base.is_empty() { "http://localhost:11434" } else { base };
+        let body = json!({
+            "model": cfg.ollama_model.trim(),
+            "stream": false,
+            "think": false,
+            "keep_alive": "30m",
+            "options": { "temperature": 0.2 },
+            "messages": [
+                { "role": "system", "content": system },
+                { "role": "user", "content": prompt },
+            ],
+        });
+        let v = self.post_json(self.http.post(format!("{base}/api/chat")).json(&body))?;
+        let out = v["message"]["content"].as_str().unwrap_or_default();
+        Ok(self.llm_reply(out, &colors, icons, line))
     }
 
     /// ChatGPT: the OpenAI Responses API, with the same prompt as Claude. The lines aren't stored at
